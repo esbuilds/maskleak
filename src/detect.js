@@ -5,6 +5,7 @@ const TIMESTAMP = /^\uFEFF?\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z\s?/;
 const B64_RUN = /[A-Za-z0-9+/_-]{24,}={0,2}/g;
 const HEX_RUN = /\b(?:[0-9a-fA-F]{2}){32,}\b/g;
 const MARKER = /\b([A-Z][A-Z0-9_]{2,})::(?=\S)/;
+const B64_LINE = /^[A-Za-z0-9+/]{16,}={0,2}$/;
 
 export const DEFAULTS = { minLength: 64, maxDepth: 3, strict: false };
 
@@ -87,10 +88,45 @@ export function scanText(text, opts = {}) {
   const o = { ...DEFAULTS, ...opts };
   const source = o.source || '<input>';
   const findings = [];
-  const lines = text.split(/\r?\n/);
+  const lines = text.split(/\r?\n/).map((raw) => raw.replace(TIMESTAMP, ''));
 
-  lines.forEach((raw, idx) => {
-    const line = raw.replace(TIMESTAMP, '');
+  const checkCandidate = (s, kind, base, marker) => {
+    const decoded = decodeChain(s, kind, o.maxDepth);
+    if (!decoded) return;
+    if (decoded.text) {
+      const hits = matchRules(decoded.text);
+      for (const hit of hits) {
+        findings.push(finding(base, { severity: 'high', type: 'encoded-secret', rule: hit.rule, encoding: decoded.chain, preview: redact(hit.sample), marker: marker?.[1] }));
+      }
+      if (hits.length) return;
+    }
+    // No known secret shape inside. Flag large or compressed or marked blobs:
+    // these are how Bex-style exfiltration hides data from masking.
+    const longEnough = s.length >= o.minLength;
+    const suspicious = decoded.compressed || marker || (longEnough && entropy(s) > 4.5 && (decoded.text || o.strict));
+    if (suspicious && longEnough) {
+      findings.push(finding(base, {
+        severity: marker || decoded.compressed ? 'medium' : 'low',
+        type: 'encoded-blob',
+        encoding: decoded.chain,
+        length: s.length,
+        marker: marker?.[1],
+        preview: redact(s),
+      }));
+    }
+  };
+
+  // `gzip | base64` wraps at 76 columns, so no single line decodes on its own.
+  // Join runs of whole-line base64 and decode them as one blob.
+  // ponytail: only joins whole lines; a wrapped blob behind a per-line prefix still gets per-line checks only.
+  for (let i = 0; i < lines.length; ) {
+    let j = i;
+    while (j < lines.length && B64_LINE.test(lines[j].trim())) j++;
+    if (j - i >= 2) checkCandidate(lines.slice(i, j).map((l) => l.trim()).join(''), 'base64', { source, line: i + 1 }, null);
+    i = Math.max(j, i + 1);
+  }
+
+  lines.forEach((line, idx) => {
     const base = { source, line: idx + 1 };
     const marker = MARKER.exec(line);
 
@@ -111,31 +147,7 @@ export function scanText(text, opts = {}) {
       candidates.push({ s: m[0], kind: 'base64' });
     }
 
-    for (const { s, kind } of candidates) {
-      const decoded = decodeChain(s, kind, o.maxDepth);
-      if (!decoded) continue;
-      if (decoded.text) {
-        const hits = matchRules(decoded.text);
-        for (const hit of hits) {
-          findings.push(finding(base, { severity: 'high', type: 'encoded-secret', rule: hit.rule, encoding: decoded.chain, preview: redact(hit.sample), marker: marker?.[1] }));
-        }
-        if (hits.length) continue;
-      }
-      // No known secret shape inside. Flag large or compressed or marked blobs:
-      // these are how Bex-style exfiltration hides data from masking.
-      const longEnough = s.length >= o.minLength;
-      const suspicious = decoded.compressed || marker || (longEnough && entropy(s) > 4.5 && (decoded.text || o.strict));
-      if (suspicious && longEnough) {
-        findings.push(finding(base, {
-          severity: marker || decoded.compressed ? 'medium' : 'low',
-          type: 'encoded-blob',
-          encoding: decoded.chain,
-          length: s.length,
-          marker: marker?.[1],
-          preview: redact(s),
-        }));
-      }
-    }
+    for (const { s, kind } of candidates) checkCandidate(s, kind, base, marker);
   });
 
   return dedupe(findings);

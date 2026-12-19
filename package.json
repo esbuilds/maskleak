@@ -7,7 +7,7 @@
   "main": "src/index.js",
   "exports": { ".": "./src/index.js" },
   "files": ["bin", "src", "README.md", "LICENSE"],
-  "scripts": { "test": "node --test test/" },
+  "scripts": { "test": "node --test" },
   "engines": { "node": ">=20" },
   "keywords": ["secrets", "github-actions", "ci", "logs", "security", "supply-chain", "masking"],
   "license": "MIT"

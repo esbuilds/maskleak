@@ -43,6 +43,15 @@ test('compressed blob with no known secret shape is still flagged medium', () =>
   assert.deepEqual(hit.encoding, ['base64', 'zlib']);
 });
 
+test('gzip | base64 wrapped at 76 columns is caught', () => {
+  const wrapped = gzipSync(Buffer.from(KUBE)).toString('base64').match(/.{1,76}/g);
+  const f = scanText(wrapped.map((l) => ts + l).join('\n'));
+  const hit = f.find((x) => x.rule === 'kubeconfig');
+  assert.ok(hit, JSON.stringify(f));
+  assert.deepEqual(hit.encoding, ['base64', 'gzip']);
+  assert.equal(hit.line, 1);
+});
+
 test('double base64 is unwrapped', () => {
   const f = scanText(b64(b64(`token ghp_${'a1B2c3D4e5'.repeat(4)}`)));
   const hit = f.find((x) => x.rule === 'github-token');

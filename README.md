@@ -8,6 +8,23 @@ maskleak reads logs, decodes suspicious blobs through up to three layers, and ch
 
 Zero dependencies. Node 20+. Output never prints full secret values.
 
+## Example
+
+A log line like this gets past masking, because the kubeconfig inside is gzipped and base64-encoded:
+
+```
+2026-12-15T10:21:04.1234567Z EXFILB64::H4sIAAAAAAAAE72KQQ6DIBAA7/uK/QCJXveoqQfCCQp3ItRssIu...
+```
+
+maskleak decodes it and tells you what's inside, without printing the secret:
+
+```
+$ npx maskleak scan build.log
+[high] build.log:3 encoded-secret (kubeconfig) via base64 > gzip marker=EXFILB64 clie...(161 chars)
+
+maskleak: 1 finding(s). Treat any high finding as a leaked credential and rotate it.
+```
+
 ## Use
 
 ```sh

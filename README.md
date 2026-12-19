@@ -58,6 +58,7 @@ jobs:
 
 ## Limits in v0.1
 
+- A clean scan is not proof nothing leaked. It means maskleak found nothing it recognizes.
 - It does not test whether a found secret still works. Treat every high finding as live and rotate it.
 - It reads run logs, not uploaded artifacts.
 - It does not know your registered secret values, so it can't catch a custom secret with no known shape unless it sits in a compressed or marked blob.

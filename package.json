@@ -10,5 +10,7 @@
   "scripts": { "test": "node --test" },
   "engines": { "node": ">=20" },
   "keywords": ["secrets", "github-actions", "ci", "logs", "security", "supply-chain", "masking"],
+  "repository": { "type": "git", "url": "git+https://github.com/esbuilds/maskleak.git" },
+  "homepage": "https://github.com/esbuilds/maskleak#readme",
   "license": "MIT"
 }

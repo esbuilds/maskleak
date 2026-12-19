@@ -2,7 +2,7 @@
 
 Find secrets in CI logs that masking missed.
 
-CI masking only hides exact copies of values it knows about. If a step prints a secret base64-encoded, gzipped, hex-encoded, reversed or nested, it goes into the log as is. That is how the December 2026 Bex compromise leaked about 264,000 characters of CI secrets and kubeconfig data through public GitHub Actions logs, using an `EXFILB64::` prefix to get past the project's own log filter.
+CI masking only hides exact copies of values it knows about. If a step prints a secret base64-encoded, gzipped, hex-encoded, reversed or nested, it goes into the log as is. That is how attackers leaked Bex's CI secrets and production kubeconfig through its public GitHub Actions logs in December 2026. Their commits printed the data compressed and base64-encoded behind an `EXFILB64::` prefix, and changed the project's own log filter to let those lines through.
 
 maskleak reads logs, decodes suspicious blobs through up to three layers, and checks what comes out for known credential shapes. It flags compressed or marked blobs even when it can't name the secret inside.
 

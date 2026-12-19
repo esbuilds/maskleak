@@ -6,6 +6,9 @@ const B64_RUN = /[A-Za-z0-9+/_-]{24,}={0,2}/g;
 const HEX_RUN = /\b(?:[0-9a-fA-F]{2}){32,}\b/g;
 const MARKER = /\b([A-Z][A-Z0-9_]{2,})::(?=\S)/;
 const B64_LINE = /^[A-Za-z0-9+/]{16,}={0,2}$/;
+// CodeQL default setup prints its own workflow file gzipped on every run.
+// ponytail: one hardcoded key; turn into an --allow list if more show up.
+const BENIGN_BLOB = /\bCODE_SCANNING_WORKFLOW_FILE:/;
 
 export const DEFAULTS = { minLength: 64, maxDepth: 3, strict: false };
 
@@ -90,7 +93,7 @@ export function scanText(text, opts = {}) {
   const findings = [];
   const lines = text.split(/\r?\n/).map((raw) => raw.replace(TIMESTAMP, ''));
 
-  const checkCandidate = (s, kind, base, marker) => {
+  const checkCandidate = (s, kind, base, marker, benign) => {
     const decoded = decodeChain(s, kind, o.maxDepth);
     if (!decoded) return;
     if (decoded.text) {
@@ -98,7 +101,7 @@ export function scanText(text, opts = {}) {
       for (const hit of hits) {
         findings.push(finding(base, { severity: 'high', type: 'encoded-secret', rule: hit.rule, encoding: decoded.chain, preview: redact(hit.sample), marker: marker?.[1] }));
       }
-      if (hits.length) return;
+      if (hits.length || benign) return;
     }
     // No known secret shape inside. Flag large or compressed or marked blobs:
     // these are how Bex-style exfiltration hides data from masking.
@@ -147,7 +150,7 @@ export function scanText(text, opts = {}) {
       candidates.push({ s: m[0], kind: 'base64' });
     }
 
-    for (const { s, kind } of candidates) checkCandidate(s, kind, base, marker);
+    for (const { s, kind } of candidates) checkCandidate(s, kind, base, marker, BENIGN_BLOB.test(line));
   });
 
   return dedupe(findings);

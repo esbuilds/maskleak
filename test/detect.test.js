@@ -79,6 +79,8 @@ test('ordinary build output has no findings', () => {
     `${ts}added 812 packages in 14s`,
     `${ts}sha512-Wd7JkWv2y0Kk8nq5cH1h2mS3xQwRtYuIoPaSdFgHjKl==`,
     `${ts}Test Suites: 31 passed, 31 total`,
+    `${ts}  echo "CC_TOKEN=$INPUT_CODECOV_TOKEN" >> "$GITHUB_ENV"`,
+    `${ts}  CODE_SCANNING_WORKFLOW_FILE: ${gzipSync(Buffer.from('name: "CodeQL"\non: dynamic\n'.repeat(20))).toString('base64')}`,
   ].join('\n');
   assert.deepEqual(scanText(log), []);
 });

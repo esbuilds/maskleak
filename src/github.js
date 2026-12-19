@@ -16,10 +16,20 @@ export async function* fetchRunLogs(repo, { token, runs = 10, fetchImpl = fetch 
   if (!listRes.ok) throw new Error(`List runs failed: HTTP ${listRes.status}`);
   const { workflow_runs: list = [] } = await listRes.json();
   for (const run of list) {
-    const res = await fetchImpl(`${API}/repos/${repo}/actions/runs/${run.id}/logs`, { headers: headers(token), redirect: 'follow' });
-    if (res.status === 404 || res.status === 410) continue; // logs expired or deleted
-    if (!res.ok) throw new Error(`Logs for run ${run.id} failed: HTTP ${res.status}`);
-    const buf = Buffer.from(await res.arrayBuffer());
+    let buf;
+    // Big log zips sometimes drop mid-download; retry once.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const res = await fetchImpl(`${API}/repos/${repo}/actions/runs/${run.id}/logs`, { headers: headers(token), redirect: 'follow' });
+        if (res.status === 404 || res.status === 410) break; // logs expired or deleted
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        buf = Buffer.from(await res.arrayBuffer());
+        break;
+      } catch (err) {
+        if (attempt === 2) throw new Error(`Logs for run ${run.id} failed: ${err.message}`);
+      }
+    }
+    if (!buf) continue;
     for (const entry of readZip(buf)) {
       yield { name: `run ${run.id} (${run.name || 'workflow'}) ${entry.name}`, text: entry.content.toString('utf8'), url: run.html_url };
     }
